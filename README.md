@@ -106,6 +106,7 @@ flowchart LR
 | `brain` | Decisions with rationales, memories, lessons, and procedures |
 | `agents` | Agent registry, tasks, access inventory, dashboard reviews, change packages, approvals, incidents, and evaluations |
 | `audit` | Immutable history of inserts, updates, and deletes |
+| `ops` | Deterministic financial invariants that run before any LLM review |
 
 ## The 14 asset classes
 
@@ -141,6 +142,13 @@ The sample data assumes that every entity is 100% controlled. The consolidated v
 2. **Staging before production.** Every write, load, or schema change in production requires a tested package, a `PASS` from the Financial Auditor, and human approval for the same version.
 3. **History is preserved.** The `raw` layer and `audit.log` accept only new records. Accounting corrections are made by reversal.
 4. **Least privilege and privacy.** Each agent uses its own database role. Secrets, identity documents, and full account numbers are not stored.
+5. **Deterministic SQL before LLM review.** Arithmetic, double-entry balance, hashes, and `ops.run_financial_invariants()` run first. Any failing `blocking` invariant halts the deployment package before the Financial Auditor LLM reviews it.
+
+The control stack has two required layers and one optional approval model:
+
+- **Deterministic SQL layer:** arithmetic, double-entry balance, constraints, hashes, and invariants. A deferred constraint trigger rejects any journal entry whose `SUM(debit)` does not equal `SUM(credit)` per currency on commit.
+- **Independent LLM Auditor layer:** semantic and judgment checks that SQL cannot see, such as PDF contract interpretation, governance drift, and scope creep.
+- **Optional 2-tier approval model:** Tier 1 covers idempotent routine ingestion, such as FX rates and read-only bank feeds, gated by 100% passing SQL invariants and anomaly bounds. Tier 2 requires mandatory human dual-key approval for DDL, schema, RLS, permissions, closed-period adjustments, manual entries above threshold, dashboard publishing, and external messages.
 
 Details are in [docs/GOVERNANCE.md](docs/GOVERNANCE.md).
 
@@ -154,7 +162,7 @@ supabase start
 supabase db reset
 ```
 
-The `supabase db reset` command wipes the **local** database, applies `supabase/migrations/001_init_schema.sql` and `supabase/migrations/002_nine_agents.sql` in that order, and loads `supabase/seed/001_fictional_seed.sql`, as configured in `supabase/config.toml`. Use it only in the local environment.
+The `supabase db reset` command wipes the **local** database, applies `supabase/migrations/001_init_schema.sql`, `supabase/migrations/002_nine_agents.sql`, and `supabase/migrations/003_deterministic_audit.sql` in that order, and loads `supabase/seed/001_fictional_seed.sql`, as configured in `supabase/config.toml`. Use it only in the local environment.
 
 To query the data, use the local database URL shown by `supabase status`:
 
@@ -173,6 +181,8 @@ group by asset_class_id, asset_class
 order by asset_class_id;
 
 select * from raw.open_coverage_gaps;
+
+select * from ops.run_financial_invariants();
 ```
 
 You can also use an empty PostgreSQL 15 or later database:
@@ -180,6 +190,7 @@ You can also use an empty PostgreSQL 15 or later database:
 ```bash
 psql "$LOCAL_DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/001_init_schema.sql
 psql "$LOCAL_DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/002_nine_agents.sql
+psql "$LOCAL_DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/003_deterministic_audit.sql
 psql "$LOCAL_DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/seed/001_fictional_seed.sql
 ```
 
@@ -218,7 +229,8 @@ The schemas in this template are not exposed through the Supabase API. The `anon
     ├── config.toml
     ├── migrations/
     │   ├── 001_init_schema.sql
-    │   └── 002_nine_agents.sql
+    │   ├── 002_nine_agents.sql
+    │   └── 003_deterministic_audit.sql
     └── seed/
         └── 001_fictional_seed.sql
 ```
