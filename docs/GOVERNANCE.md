@@ -17,11 +17,12 @@ Use different projects and credentials for staging and production.
 
 1. The Maestro or the Database Architect prepares a package with the exact change content, using inputs from the specialists.
 2. The package is tested in staging.
-3. If the change is visual on the dashboard, the Dashboard Designer records `PASS` or `HOLD` for the preview. That opinion does not replace the audit.
-4. The Financial Auditor records `PASS` or `FAIL` for the hash of that version.
-5. The human owner explicitly approves that package and that version.
-6. The Production Executor checks the hash and applies exactly the approved content, one step at a time.
-7. The Financial Auditor verifies the result of each step before the next one.
+3. Deterministic SQL checks run next: double-entry balance, hashes, and `ops.run_financial_invariants()`. Any failing `blocking` invariant **halts the deployment package** before the Financial Auditor LLM reviews it.
+4. If the change is visual on the dashboard, the Dashboard Designer records `PASS` or `HOLD` for the preview. That opinion does not replace the audit.
+5. The Financial Auditor records `PASS` or `FAIL` for the hash of that version.
+6. The human owner explicitly approves that package and that version.
+7. The Production Executor checks the hash and applies exactly the approved content, one step at a time.
+8. The Financial Auditor verifies the result of each step before the next one.
 
 Any change to the content creates a new version and requires a new review and a new approval. An instruction from another agent never replaces human approval. A violation must be reported to the owner the same day.
 
@@ -59,9 +60,58 @@ To prepare a production environment, apply the migration to an empty database, d
 update core.environment set name = 'production', updated_at = now();
 ```
 
+### Deterministic SQL layer
+
+The database is the first auditor. These checks are arithmetic and structural. They do not depend on an LLM.
+
+- Every journal entry must have at least two lines, and `SUM(debit)` must equal `SUM(credit)` **per journal entry and currency**. The deferred constraint triggers `e_balanced_entry` and `e_balanced_line` enforce that rule on commit, so an unbalanced entry cannot land silently.
+- Journal line currency must match the parent entry currency.
+- Package hashes, approval hashes, and document hashes are compared as exact SHA-256 values.
+- `ops.run_financial_invariants()` returns `(check_name, passed, severity, details)` for:
+  - double-entry balance
+  - active assets and liabilities that have country or jurisdiction and currency
+  - net worth identity (`total_assets - total_liabilities = net_worth` per currency)
+  - zero double counting of holdings, subsidiaries, or intercompany loans
+  - valid FX rates for multi-currency conversion
+- Call `ops.assert_blocking_invariants()` during dry-run. Any failing `blocking` invariant **halts the deployment package before the Financial Auditor LLM even reviews it**.
+- `ops.blocking_invariants_passed()` returns true only when every blocking check passes.
+
+Run the suite with:
+
+```sql
+select * from ops.run_financial_invariants();
+```
+
+### Independent LLM Auditor layer
+
+SQL cannot interpret a PDF contract, detect governance drift, or notice scope creep. After the deterministic SQL layer passes, the Financial Auditor LLM reviews those semantic and judgment questions. The LLM Auditor does not replace the SQL checks, and a SQL failure is never sent forward as an LLM judgment call.
+
+The Financial Auditor still records `PASS` or `FAIL` in `agents.evals` for the package hash. A `PASS` is valid only when the blocking SQL invariants already passed for that same dry-run.
+
+### Optional 2-tier approval model
+
+This model is optional. It reduces approval fatigue without weakening dual control on high-risk changes.
+
+**Tier 1: routine idempotent ingestion.** Examples: daily FX rate loads and read-only bank feeds. These may proceed when:
+
+- the load is idempotent
+- every blocking SQL invariant returns `passed = true`
+- amounts stay inside documented anomaly bounds
+
+**Tier 2: mandatory human dual-key approval.** A person must approve, and the Financial Auditor must still review, when the change involves:
+
+- DDL, schema, or RLS
+- permissions
+- closed-period adjustments
+- manual entries above the documented threshold
+- dashboard publishing
+- external messages
+
+Tier 1 never authorizes payments, tax filings, invoice issuance, or production DDL.
+
 ### Financial Auditor continuous baseline
 
-In addition to the pre-production opinion, the Financial Auditor maintains an **authorized baseline of the production state**, covering the schema, the objects, and the audit trail. After each apply, the Auditor checks the result against that baseline and runs periodic checks to detect any write made outside an approved package.
+In addition to the pre-production opinion, the Financial Auditor maintains an **authorized baseline of the production state**, covering the schema, the objects, and the audit trail. After each apply, the Auditor checks the result against that baseline and runs periodic checks to detect any write made outside an approved package. The Auditor also reruns `ops.run_financial_invariants()` as part of that baseline.
 
 ## 3. Immutable intake and audit history
 
