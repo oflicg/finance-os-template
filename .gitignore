@@ -1,0 +1,41 @@
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+*.secret
+
+# Private privacy-check lists
+blocklist*.txt
+*.private
+private/
+
+# Supabase local state
+supabase/.branches/
+supabase/.temp/
+supabase/.env
+
+# Local data and documents
+data/
+uploads/
+backups/
+*.dump
+*.backup
+*.csv
+*.xlsx
+*.pdf
+
+# Dependencies and build output
+node_modules/
+dist/
+build/
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.log
