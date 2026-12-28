@@ -32,7 +32,7 @@ create domain core.currency_code as text check (value in ('USD', 'BRL'));
 -- ---------------------------------------------------------------------------
 create table core.environment (
   singleton boolean primary key default true check (singleton),
-  name text not null check (name in ('local', 'homolog', 'production')),
+  name text not null check (name in ('local', 'staging', 'production')),
   updated_at timestamptz not null default now()
 );
 insert into core.environment (singleton, name) values (true, 'local');
@@ -257,16 +257,14 @@ create table raw.coverage_events (
 create table plan.asset_classes (
   id smallint primary key check (id between 1 and 14),
   code text not null unique,
-  name_pt text not null,
-  name_en text not null,
+  name text not null,
   liquidity text not null check (liquidity in ('immediate', 'high', 'medium', 'low'))
 );
 
 create table plan.categories (
   id uuid primary key default gen_random_uuid(),
   code text not null unique,
-  name_pt text not null,
-  name_en text not null,
+  name text not null,
   parent_id uuid references plan.categories(id),
   chart_account_id uuid references core.chart_of_accounts(id)
 );
@@ -618,8 +616,8 @@ do $$
 declare r text;
 begin
   foreach r in array array[
-    'fos_owner', 'fos_executor', 'fos_maestro', 'fos_arquiteto',
-    'fos_conector', 'fos_leitor', 'fos_auditor'
+    'fos_owner', 'fos_executor', 'fos_maestro', 'fos_architect',
+    'fos_connector', 'fos_reader', 'fos_auditor'
   ] loop
     if not exists (select 1 from pg_roles where rolname = r) then
       execute format('create role %I nologin nosuperuser nocreatedb nocreaterole noinherit nobypassrls', r);
@@ -939,8 +937,7 @@ select
   a.entity_id,
   e.name as entity_name,
   a.asset_class_id,
-  c.name_pt as asset_class_pt,
-  c.name_en as asset_class_en,
+  c.name as asset_class,
   a.name,
   a.country,
   a.currency,
@@ -1107,7 +1104,7 @@ begin
   foreach s in array array['core','raw','docs','ledger','treasury','wealth','plan','brain','agents','audit'] loop
     execute format('revoke all on schema %I from public', s);
     execute format('revoke all on all functions in schema %I from public', s);
-    execute format('grant usage on schema %I to fos_owner, fos_executor, fos_maestro, fos_arquiteto, fos_conector, fos_leitor, fos_auditor', s);
+    execute format('grant usage on schema %I to fos_owner, fos_executor, fos_maestro, fos_architect, fos_connector, fos_reader, fos_auditor', s);
     foreach r in array array['anon','authenticated','service_role'] loop
       if exists (select 1 from pg_roles where rolname = r) then
         execute format('revoke all on schema %I from %I', s, r);
@@ -1140,15 +1137,15 @@ select r.role_name, n.nspname || '.' || c.relname, 'SELECT'
 from pg_class c
 join pg_namespace n on n.oid = c.relnamespace
 join (values
-  ('fos_conector','core'), ('fos_conector','raw'),
-  ('fos_leitor','core'), ('fos_leitor','raw'), ('fos_leitor','docs'), ('fos_leitor','plan'),
-  ('fos_arquiteto','core'), ('fos_arquiteto','plan'), ('fos_arquiteto','brain')
+  ('fos_connector','core'), ('fos_connector','raw'),
+  ('fos_reader','core'), ('fos_reader','raw'), ('fos_reader','docs'), ('fos_reader','plan'),
+  ('fos_architect','core'), ('fos_architect','plan'), ('fos_architect','brain')
 ) as r(role_name, sch) on r.sch = n.nspname
 where c.relkind in ('r','v');
 
 insert into fos_grants
 select r.role_name, o.object_name, 'SELECT'
-from (values ('fos_conector'), ('fos_leitor'), ('fos_arquiteto')) as r(role_name)
+from (values ('fos_connector'), ('fos_reader'), ('fos_architect')) as r(role_name)
 cross join (values ('agents.registry'), ('agents.tasks'), ('agents.runs'),
                    ('agents.change_packages'), ('agents.approvals'), ('agents.evals')) as o(object_name);
 
@@ -1183,22 +1180,22 @@ insert into fos_grants values
 
 -- Architect proposes migration packages and maintains playbooks.
 insert into fos_grants values
-  ('fos_arquiteto','agents.change_packages','INSERT'),
-  ('fos_arquiteto','brain.playbooks','INSERT');
+  ('fos_architect','agents.change_packages','INSERT'),
+  ('fos_architect','brain.playbooks','INSERT');
 
 -- Connector lands source data.
 insert into fos_grants
-select 'fos_conector', 'raw.' || x, 'INSERT'
+select 'fos_connector', 'raw.' || x, 'INSERT'
 from unnest(array['sources','source_runs','records','coverage_events']) as x;
 
 -- Reader produces documents and drafts only.
 insert into fos_grants values
-  ('fos_leitor','docs.documents','INSERT'),
-  ('fos_leitor','docs.documents','UPDATE'),
-  ('fos_leitor','docs.extractions','INSERT'),
-  ('fos_leitor','docs.statement_lines','INSERT'),
-  ('fos_leitor','docs.categorization_drafts','INSERT'),
-  ('fos_leitor','docs.categorization_drafts','UPDATE');
+  ('fos_reader','docs.documents','INSERT'),
+  ('fos_reader','docs.documents','UPDATE'),
+  ('fos_reader','docs.extractions','INSERT'),
+  ('fos_reader','docs.statement_lines','INSERT'),
+  ('fos_reader','docs.categorization_drafts','INSERT'),
+  ('fos_reader','docs.categorization_drafts','UPDATE');
 
 -- Independent auditor records findings only.
 insert into fos_grants values
@@ -1242,10 +1239,10 @@ create policy fos_maestro_insert on treasury.payment_requests
 for insert to fos_maestro
 with check (status = 'pending' and approval_id is null);
 
-grant execute on function core.current_actor() to fos_owner, fos_executor, fos_maestro, fos_arquiteto, fos_conector, fos_leitor, fos_auditor;
-grant execute on function core.assert_no_sensitive_data(jsonb) to fos_owner, fos_executor, fos_maestro, fos_arquiteto, fos_conector, fos_leitor, fos_auditor;
-grant execute on function core.convert_currency(numeric, text, text) to fos_owner, fos_executor, fos_maestro, fos_arquiteto, fos_conector, fos_leitor, fos_auditor;
-grant execute on function agents.package_is_authorized(uuid) to fos_owner, fos_executor, fos_maestro, fos_arquiteto, fos_conector, fos_leitor, fos_auditor;
+grant execute on function core.current_actor() to fos_owner, fos_executor, fos_maestro, fos_architect, fos_connector, fos_reader, fos_auditor;
+grant execute on function core.assert_no_sensitive_data(jsonb) to fos_owner, fos_executor, fos_maestro, fos_architect, fos_connector, fos_reader, fos_auditor;
+grant execute on function core.convert_currency(numeric, text, text) to fos_owner, fos_executor, fos_maestro, fos_architect, fos_connector, fos_reader, fos_auditor;
+grant execute on function agents.package_is_authorized(uuid) to fos_owner, fos_executor, fos_maestro, fos_architect, fos_connector, fos_reader, fos_auditor;
 
 -- Identity columns used by inserts need sequence privileges in some cases.
 -- GENERATED ALWAYS identity columns do not require separate sequence grants.
