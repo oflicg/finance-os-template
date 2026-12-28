@@ -1,111 +1,111 @@
-# Governança
+# Governance
 
-Estas regras permitem que agentes de IA ajudem na gestão financeira sem concentrar poder de decisão e execução.
+These rules let AI agents help with financial management without concentrating decision-making and execution power.
 
-## 1. Organizar informações é diferente de movimentar dinheiro
+## 1. Organizing information is different from moving money
 
-Os agentes leem, organizam, conciliam e preparam propostas. Pagamentos, transferências, declarações fiscais e emissão de notas fiscais ficam em sistemas separados, sob controle humano.
+The agents read, organize, reconcile, and prepare proposals. Payments, transfers, tax filings, and invoice issuance stay in separate systems under human control.
 
-- O Maestro pode criar uma solicitação de pagamento pendente em `treasury.payment_requests`.
-- Somente o papel humano `fos_owner` registra aprovações em `agents.approvals`.
-- A aprovação vale para uma ação específica. Aprovar um lançamento contábil não aprova um pagamento.
-- Este modelo não contém integração capaz de executar pagamentos, enviar declarações ou emitir notas.
+- The Maestro may create a pending payment request in `treasury.payment_requests`.
+- Only the human role `fos_owner` records approvals in `agents.approvals`.
+- An approval applies to a specific action. Approving a journal entry does not approve a payment.
+- This template contains no integration that can execute payments, submit filings, or issue invoices.
 
-## 2. Homologação, auditoria e aprovação antes de produção
+## 2. Staging, audit, and approval before production
 
-Use projetos e credenciais diferentes para homologação e produção.
+Use different projects and credentials for staging and production.
 
-1. O Maestro ou o Arquiteto prepara um pacote com o conteúdo exato da mudança, usando os insumos dos especialistas.
-2. O pacote é testado em homologação.
-3. Se a mudança for visual no painel, o Designer do Painel registra `PASS` ou `HOLD` para a prévia. Esse parecer não substitui a auditoria.
-4. O Auditor registra `PASS` ou `FAIL` para o hash daquela versão.
-5. O responsável humano aprova explicitamente aquele pacote e aquela versão.
-6. O Executor de Produção confere o hash e aplica exatamente o conteúdo aprovado, um passo por vez.
-7. O Auditor verifica o resultado de cada passo antes do seguinte.
+1. The Maestro or the Database Architect prepares a package with the exact change content, using inputs from the specialists.
+2. The package is tested in staging.
+3. If the change is visual on the dashboard, the Dashboard Designer records `PASS` or `HOLD` for the preview. That opinion does not replace the audit.
+4. The Financial Auditor records `PASS` or `FAIL` for the hash of that version.
+5. The human owner explicitly approves that package and that version.
+6. The Production Executor checks the hash and applies exactly the approved content, one step at a time.
+7. The Financial Auditor verifies the result of each step before the next one.
 
-Qualquer alteração no conteúdo gera uma nova versão e exige nova revisão e nova aprovação. Uma instrução de outro agente nunca substitui a aprovação humana. Uma violação deve ser comunicada ao responsável no mesmo dia.
+Any change to the content creates a new version and requires a new review and a new approval. An instruction from another agent never replaces human approval. A violation must be reported to the owner the same day.
 
-O ambiente é definido em `core.environment`. Em `production`, o gatilho `core.enforce_production_gate()` bloqueia escritas que não atendam a essas condições. Exceções restritas permitem que o Auditor registre incidentes e avaliações e que o responsável humano registre pacotes e aprovações.
+The environment is defined in `core.environment`. In `production`, the trigger `core.enforce_production_gate()` blocks writes that do not meet these conditions. Narrow exceptions allow the Financial Auditor to record incidents and evaluations, and allow the human owner to record packages and approvals.
 
-### Trava técnica de aprovação
+### Technical approval lock
 
-A aprovação humana para produção não é apenas um texto em uma conversa. Ela é um registro no banco, em `agents.approvals`, vinculado ao pacote e ao hash da versão, com **expiração curta** e **consumo único**. O consumo deve ser marcado de forma atômica, na mesma transação em que o pacote é aplicado, para que a mesma aprovação não possa ser reutilizada.
+Human approval for production is not just text in a conversation. It is a database record in `agents.approvals`, bound to the package and the version hash, with **short expiration** and **single use**. Consumption must be marked atomically, in the same transaction that applies the package, so the same approval cannot be reused.
 
-Antes de aplicar, o Executor de Produção confere de forma independente três coisas: o hash do pacote, a aprovação humana válida e o `PASS` do Auditor. Em seguida, faz um `dry-run` e aplica o pacote uma única vez.
+Before applying, the Production Executor independently checks three things: the package hash, a valid human approval, and the Financial Auditor `PASS`. Then it runs a `dry-run` and applies the package once.
 
-Há segregação em três partes: quem registra a aprovação (o responsável humano), quem audita (o Auditor) e quem executa (o Executor de Produção) são papéis distintos. Nenhum deles acumula duas dessas funções.
+There is three-way segregation of duties: the person who records the approval (the human owner), the person who audits (the Financial Auditor), and the person who executes (the Production Executor) are distinct roles. None of them holds two of those functions.
 
-### Exemplo de execução aprovada
+### Example of an approved execution
 
-Depois de registrar o pacote, o `PASS` e a aprovação:
+After recording the package, the `PASS`, and the approval:
 
 ```sql
 begin;
 set local role fos_executor;
 select set_config('app.change_package_id', '<package-uuid>', true);
--- Execute aqui exatamente o conteúdo do pacote aprovado.
+-- Execute here exactly the content of the approved package.
 commit;
 ```
 
-### Limites do modelo
+### Schema caveats
 
-O banco verifica se existe uma autorização válida e, quando `expires_at` está preenchido, se ela não expirou. Ele não marca a aprovação como consumida nem compara automaticamente cada comando executado com o conteúdo do pacote. Quem adotar o modelo deve registrar o consumo único na mesma transação da aplicação e bloquear a reutilização da aprovação. O Executor de Produção deve garantir que somente o conteúdo aprovado seja executado, de preferência em uma única transação e uma única vez.
+The database checks whether a valid authorization exists and, when `expires_at` is set, whether it has not expired. It does not mark the approval as consumed and does not automatically compare each executed command with the package content. Anyone adopting the template must record single-use consumption in the same transaction as the apply and block reuse of the approval. The Production Executor must ensure that only the approved content is executed, preferably in a single transaction and only once.
 
-Alterações de estrutura (DDL) não são bloqueadas por gatilhos de linha. Nenhum papel de agente recebe permissão para criar ou alterar objetos. O DDL deve ser aplicado por um administrador humano, após as mesmas verificações. O administrador pode conceder ao Executor de Produção um privilégio temporário, restrito à migração aprovada, e deve revogá-lo ao final. Administradores e proprietários das tabelas podem contornar controles; por isso, essas credenciais nunca devem ser entregues aos agentes.
+Schema changes (DDL) are not blocked by row triggers. No agent role receives permission to create or alter objects. DDL must be applied by a human administrator after the same checks. The administrator may grant the Production Executor a temporary privilege limited to the approved migration, and must revoke it at the end. Administrators and table owners can bypass controls, so those credentials must never be given to the agents.
 
-Para preparar um ambiente de produção, aplique a migração em um banco vazio, não carregue os dados de demonstração e altere o ambiente com uma credencial administrativa:
+To prepare a production environment, apply the migration to an empty database, do not load the demonstration data, and change the environment with an administrative credential:
 
 ```sql
 update core.environment set name = 'production', updated_at = now();
 ```
 
-### Baseline contínuo do Auditor
+### Financial Auditor continuous baseline
 
-Além do parecer prévio à produção, o Auditor mantém um **baseline autorizado do estado de produção**, cobrindo o esquema, os objetos e a trilha de auditoria. Depois de cada aplicação, ele confere o resultado contra esse baseline e executa verificações periódicas para detectar qualquer escrita feita fora de um pacote aprovado.
+In addition to the pre-production opinion, the Financial Auditor maintains an **authorized baseline of the production state**, covering the schema, the objects, and the audit trail. After each apply, the Auditor checks the result against that baseline and runs periodic checks to detect any write made outside an approved package.
 
-## 3. Entrada imutável e histórico de auditoria
+## 3. Immutable intake and audit history
 
-- `raw` recebe apenas novos registros. Uma correção é adicionada como outro registro.
-- `audit.log` registra inserções, alterações e exclusões, com o papel que realizou a ação, os valores anteriores e os novos valores.
-- Lançamentos contábeis, avaliações, decisões e aprovações também preservam o histórico. Lançamentos incorretos são corrigidos por estorno.
-- Gatilhos bloqueiam `UPDATE`, `DELETE` e `TRUNCATE` nas tabelas imutáveis.
-- O gatilho de auditoria usa `SECURITY DEFINER` com `search_path` fixo, exclusivamente para impedir que os agentes insiram registros falsos diretamente no histórico. Os demais gatilhos usam os privilégios de quem os aciona.
+- `raw` accepts only new records. A correction is added as another record.
+- `audit.log` records inserts, updates, and deletes, with the role that performed the action, the previous values, and the new values.
+- Journal entries, valuations, decisions, and approvals also preserve history. Incorrect journal entries are corrected by reversal.
+- Triggers block `UPDATE`, `DELETE`, and `TRUNCATE` on immutable tables.
+- The audit trigger uses `SECURITY DEFINER` with a fixed `search_path`, solely to prevent agents from inserting forged records directly into the history. The other triggers use the privileges of the caller.
 
-Se um dado sensível entrar no banco por engano, trate o caso como incidente. A remoção deve ser feita por um administrador, com procedimento humano documentado, considerando também o histórico de auditoria e os backups.
+If sensitive data enters the database by mistake, treat the case as an incident. Removal must be done by an administrator, with a documented human procedure, also considering the audit history and backups.
 
-## 4. Privilégio mínimo, sem segredos e sem dados pessoais
+## 4. Least privilege, no secrets, and no personal data
 
-O time tem nove agentes. O Maestro é o líder e o único agente operacional que conversa com o fundador. Sete especialistas reportam ao Maestro. O Auditor reporta diretamente ao fundador ou ao gestor do projeto.
+The team has nine agents. The Maestro is the lead and the only operational agent who talks with the founder. Seven specialists report to the Maestro. The Financial Auditor reports directly to the founder or the project manager.
 
-As permissões de escrita abaixo valem para o ambiente local e para homologação. Em produção, somente o Executor de Produção escreve, e apenas com um pacote aprovado. As exceções são os registros do Auditor em `agents.incidents` e `agents.evals` e os registros do responsável humano em `agents.approvals` e `agents.change_packages`.
+The write permissions below apply to the local environment and to staging. In production, only the Production Executor writes, and only with an approved package. The exceptions are the Financial Auditor records in `agents.incidents` and `agents.evals`, and the human owner records in `agents.approvals` and `agents.change_packages`.
 
-| Agente ou responsável | Papel no banco | Leitura | Escrita em local ou homologação | Escrita em produção |
+| Agent or owner | Database role | Read | Write in local or staging | Write in production |
 | --- | --- | --- | --- | --- |
-| Maestro | `fos_maestro` | Todos os schemas | Insere e atualiza `agents.tasks`, `agents.runs`; insere `agents.change_packages`, `brain.memories`, `brain.decisions`, `brain.lessons`, `treasury.payment_requests` | Nenhuma |
-| Guardião de Acessos | `fos_guardiao` | `core.environment`, `core.entities`, `core.financial_accounts`, `agents.registry`, `agents.tasks`, `agents.access_inventory` | Insere e atualiza `agents.access_inventory` | Nenhuma |
-| Arquiteto | `fos_arquiteto` | `core`, `plan`, `brain`, `agents.registry`, `agents.tasks`, `agents.runs`, `agents.change_packages`, `agents.approvals`, `agents.evals`, `agents.dashboard_reviews` | Insere `agents.change_packages` e `brain.playbooks` | Nenhuma |
-| Conector | `fos_conector` | `core`, `raw` e controle de tarefas e pacotes | Insere `raw.sources`, `raw.source_runs`, `raw.records`, `raw.coverage_events` e `core.fx_rates` | Nenhuma |
-| Leitor | `fos_leitor` | `core`, `raw`, `docs`, `plan` e controle de tarefas e pacotes | Insere e atualiza `docs.documents` e `docs.categorization_drafts`; insere `docs.extractions` e `docs.statement_lines` | Nenhuma |
-| Executor de Produção | `fos_executor` | Todos os schemas | Insere e atualiza `core` (exceto `core.environment`), `raw`, `docs`, `ledger`, `treasury`, `wealth`, `plan`, `brain` e `agents.access_inventory`, respeitando as tabelas imutáveis | As mesmas operações, somente com `PASS` do Auditor e aprovação humana para a mesma versão |
-| Designer do Painel | `fos_designer` | `wealth.current_assets`, `wealth.current_liabilities`, `wealth.net_worth`; suas tabelas de origem `core.entities`, `core.fx_rates`, `plan.asset_classes`, `treasury.cash_positions`, `wealth.assets`, `wealth.liabilities`, `wealth.valuations`; `core.environment`, `agents.registry`, `agents.tasks`, `agents.dashboard_reviews` | Insere `agents.dashboard_reviews` | Nenhuma |
-| Assistente de Finanças Pessoais | `fos_financas` | `core`, `docs`, `ledger`, `treasury`, `wealth`, `plan`, `brain`, `agents.registry`, `agents.tasks` | Insere `brain.memories` | Nenhuma |
-| Auditor | `fos_auditor` | Todos os schemas, inclusive `audit` | Insere somente `agents.incidents` e `agents.evals` | Insere somente `agents.incidents` e `agents.evals` |
-| Responsável humano | `fos_owner` | Todos os schemas | Insere `agents.approvals` e `agents.change_packages` | Insere `agents.approvals` e `agents.change_packages` |
+| Maestro / Chief of Staff | `fos_maestro` | All schemas | Inserts and updates `agents.tasks`, `agents.runs`; inserts `agents.change_packages`, `brain.memories`, `brain.decisions`, `brain.lessons`, `treasury.payment_requests` | None |
+| Access Guardian | `fos_guardian` | `core.environment`, `core.entities`, `core.financial_accounts`, `agents.registry`, `agents.tasks`, `agents.access_inventory` | Inserts and updates `agents.access_inventory` | None |
+| Database Architect | `fos_architect` | `core`, `plan`, `brain`, `agents.registry`, `agents.tasks`, `agents.runs`, `agents.change_packages`, `agents.approvals`, `agents.evals`, `agents.dashboard_reviews` | Inserts `agents.change_packages` and `brain.playbooks` | None |
+| Data Connector | `fos_connector` | `core`, `raw`, and task and package control | Inserts `raw.sources`, `raw.source_runs`, `raw.records`, `raw.coverage_events`, and `core.fx_rates` | None |
+| Document Reader | `fos_reader` | `core`, `raw`, `docs`, `plan`, and task and package control | Inserts and updates `docs.documents` and `docs.categorization_drafts`; inserts `docs.extractions` and `docs.statement_lines` | None |
+| Production Executor | `fos_executor` | All schemas | Inserts and updates `core` (except `core.environment`), `raw`, `docs`, `ledger`, `treasury`, `wealth`, `plan`, `brain`, and `agents.access_inventory`, respecting immutable tables | The same operations, only with Financial Auditor `PASS` and human approval for the same version |
+| Dashboard Designer | `fos_designer` | `wealth.current_assets`, `wealth.current_liabilities`, `wealth.net_worth`; their source tables `core.entities`, `core.fx_rates`, `plan.asset_classes`, `treasury.cash_positions`, `wealth.assets`, `wealth.liabilities`, `wealth.valuations`; `core.environment`, `agents.registry`, `agents.tasks`, `agents.dashboard_reviews` | Inserts `agents.dashboard_reviews` | None |
+| Personal Finance Assistant | `fos_personal` | `core`, `docs`, `ledger`, `treasury`, `wealth`, `plan`, `brain`, `agents.registry`, `agents.tasks` | Inserts `brain.memories` | None |
+| Financial Auditor | `fos_auditor` | All schemas, including `audit` | Inserts only `agents.incidents` and `agents.evals` | Inserts only `agents.incidents` and `agents.evals` |
+| Human owner | `fos_owner` | All schemas | Inserts `agents.approvals` and `agents.change_packages` | Inserts `agents.approvals` and `agents.change_packages` |
 
-O controle de tarefas e pacotes legível pelo Arquiteto, pelo Conector e pelo Leitor compreende `agents.registry`, `agents.tasks`, `agents.runs`, `agents.change_packages`, `agents.approvals` e `agents.evals`.
+The task and package control readable by the Database Architect, the Data Connector, and the Document Reader comprises `agents.registry`, `agents.tasks`, `agents.runs`, `agents.change_packages`, `agents.approvals`, and `agents.evals`.
 
-Nenhum desses papéis recebe permissão de `DELETE` ou `TRUNCATE`. Somente o responsável humano registra aprovações. Somente o Auditor registra avaliações de auditoria. As revisões do Designer do Painel são imutáveis e não liberam, por si só, uma escrita em produção.
+None of these roles receives `DELETE` or `TRUNCATE` permission. Only the human owner records approvals. Only the Financial Auditor records audit evaluations. Dashboard Designer reviews are immutable and do not, by themselves, authorize a production write.
 
-### Separação de funções
+### Segregation of duties
 
-- O Guardião de Acessos administra o inventário de acessos, mas não lê transações, documentos ou saldos. Todo novo acesso depende de aprovação humana.
-- O Conector coleta dados e o Leitor prepara rascunhos. Nenhum dos dois faz lançamentos contábeis.
-- O Arquiteto prepara migrações e o Designer do Painel revisa a experiência do usuário. Nenhum dos dois publica em produção.
-- O Executor de Produção não prepara nem altera os pacotes que executa.
-- O Assistente de Finanças Pessoais analisa e registra observações, sem alterar dados financeiros.
-- O Auditor verifica todos os agentes, não corrige dados e não está subordinado ao Maestro.
+- The Access Guardian administers the access inventory, but does not read transactions, documents, or balances. Every new access depends on human approval.
+- The Data Connector collects data and the Document Reader prepares drafts. Neither of them posts journal entries.
+- The Database Architect prepares migrations and the Dashboard Designer reviews user experience. Neither of them publishes to production.
+- The Production Executor does not prepare or alter the packages it executes.
+- The Personal Finance Assistant analyzes and records observations, without changing financial data.
+- The Financial Auditor checks every agent, does not correct data, and is not subordinate to the Maestro.
 
-Todos os papéis são criados sem login. Crie um usuário de login distinto para cada agente ou processo e conceda somente o papel necessário:
+All roles are created without login. Create a distinct login user for each agent or process and grant only the required role:
 
 ```sql
 create role demo_auditor_login login noinherit;
@@ -113,19 +113,19 @@ grant fos_auditor to demo_auditor_login;
 alter role demo_auditor_login set role = 'fos_auditor';
 ```
 
-Configure a autenticação desse usuário pelo mecanismo seguro do seu ambiente. A conexão deve assumir o papel correspondente com `SET ROLE`; o controle de produção identifica o papel ativo. Não conceda mais de um papel ao mesmo usuário e não compartilhe credenciais entre agentes.
+Configure authentication for that user with the secure mechanism of your environment. The connection must assume the matching role with `SET ROLE`; production control identifies the active role. Do not grant more than one role to the same user, and do not share credentials among agents.
 
-Todas as tabelas têm RLS habilitado. As políticas liberam operações por papel, e não por entidade: este modelo pressupõe uma única organização por banco. Se várias organizações compartilharem o banco, adicione isolamento por entidade. Ao criar tabelas em migrações futuras, repita a configuração de RLS, privilégios e gatilhos.
+All tables have RLS enabled. Policies allow operations by role, not by entity: this template assumes a single organization per database. If several organizations share the database, add isolation by entity. When creating tables in future migrations, repeat the RLS, privilege, and trigger setup.
 
-Nunca armazene no banco ou no repositório:
+Never store in the database or the repository:
 
-- senhas, chaves de API, tokens ou chaves privadas;
-- CPF, CNPJ, SSN, EIN ou outros identificadores fiscais;
-- números completos de contas bancárias ou de cartões;
-- endereços, telefones e e-mails pessoais desnecessários.
+- passwords, API keys, tokens, or private keys;
+- CPF, CNPJ, SSN, EIN, or other tax identifiers;
+- full bank-account or card numbers;
+- unnecessary personal addresses, phone numbers, and email addresses.
 
-Guarde credenciais em um cofre de segredos. Filtre os dados antes da importação e mantenha os documentos originais em armazenamento privado com acesso restrito. O gatilho de privacidade do banco detecta alguns formatos comuns, mas não substitui essa filtragem nem a revisão humana.
+Keep credentials in a secret vault. Filter data before import, and keep original documents in private storage with restricted access. The database privacy trigger detects some common formats, but it does not replace that filtering or human review.
 
-## Publicação deste modelo
+## Publishing this template
 
-Antes de tornar um repositório público, execute `scripts/privacy_check.sh`, revise manualmente todos os arquivos e confira também o histórico e os metadados do Git. Publique primeiro como repositório privado e só abra ao público depois da aprovação do responsável.
+Before making a repository public, run `scripts/privacy_check.sh`, review every file manually, and also check Git history and metadata. Publish first as a private repository, and open it to the public only after the owner approves.

@@ -4,7 +4,7 @@ begin;
 do $$
 declare r text;
 begin
-  foreach r in array array['fos_guardiao', 'fos_designer', 'fos_financas'] loop
+  foreach r in array array['fos_guardian', 'fos_designer', 'fos_personal'] loop
     if not exists (select 1 from pg_roles where rolname = r) then
       execute format('create role %I nologin nosuperuser nocreatedb nocreaterole noinherit nobypassrls', r);
     end if;
@@ -69,9 +69,9 @@ begin
   end loop;
 end $$;
 
-grant usage on schema core, agents to fos_guardiao, fos_designer, fos_financas;
-grant usage on schema treasury, wealth, plan to fos_designer, fos_financas;
-grant usage on schema docs, ledger, brain to fos_financas;
+grant usage on schema core, agents to fos_guardian, fos_designer, fos_personal;
+grant usage on schema treasury, wealth, plan to fos_designer, fos_personal;
+grant usage on schema docs, ledger, brain to fos_personal;
 
 create temporary table fos_grants_002 (
   role_name text not null,
@@ -90,14 +90,14 @@ insert into fos_grants_002 values
 
 -- Access guardian: inventory only, no transactions or financial balances.
 insert into fos_grants_002
-select 'fos_guardiao', o, 'SELECT'
+select 'fos_guardian', o, 'SELECT'
 from unnest(array[
   'core.environment','core.entities','core.financial_accounts',
   'agents.registry','agents.tasks','agents.access_inventory'
 ]) o;
 insert into fos_grants_002 values
-  ('fos_guardiao','agents.access_inventory','INSERT'),
-  ('fos_guardiao','agents.access_inventory','UPDATE');
+  ('fos_guardian','agents.access_inventory','INSERT'),
+  ('fos_guardian','agents.access_inventory','UPDATE');
 
 -- Dashboard designer: reporting views and the underlying data those views use.
 insert into fos_grants_002
@@ -114,22 +114,22 @@ insert into fos_grants_002 values
 
 -- Personal finance assistant: analysis and notes, no financial writes.
 insert into fos_grants_002
-select 'fos_financas', n.nspname || '.' || c.relname, 'SELECT'
+select 'fos_personal', n.nspname || '.' || c.relname, 'SELECT'
 from pg_class c join pg_namespace n on n.oid = c.relnamespace
 where c.relkind in ('r','v')
   and n.nspname in ('core','docs','ledger','treasury','wealth','plan','brain');
 insert into fos_grants_002 values
-  ('fos_financas','agents.registry','SELECT'),
-  ('fos_financas','agents.tasks','SELECT'),
-  ('fos_financas','brain.memories','INSERT');
+  ('fos_personal','agents.registry','SELECT'),
+  ('fos_personal','agents.tasks','SELECT'),
+  ('fos_personal','brain.memories','INSERT');
 
 -- Architect reads dashboard reviews to implement corrections.
 insert into fos_grants_002 values
-  ('fos_arquiteto','agents.dashboard_reviews','SELECT');
+  ('fos_architect','agents.dashboard_reviews','SELECT');
 
 -- Connector also loads daily exchange rates.
 insert into fos_grants_002 values
-  ('fos_conector','core.fx_rates','INSERT');
+  ('fos_connector','core.fx_rates','INSERT');
 
 do $$
 declare
@@ -154,8 +154,8 @@ begin
   end loop;
 end $$;
 
-grant execute on function core.current_actor() to fos_guardiao, fos_designer, fos_financas;
-grant execute on function core.assert_no_sensitive_data(jsonb) to fos_guardiao, fos_designer, fos_financas;
-grant execute on function core.convert_currency(numeric, text, text) to fos_designer, fos_financas;
+grant execute on function core.current_actor() to fos_guardian, fos_designer, fos_personal;
+grant execute on function core.assert_no_sensitive_data(jsonb) to fos_guardian, fos_designer, fos_personal;
+grant execute on function core.convert_currency(numeric, text, text) to fos_designer, fos_personal;
 
 commit;

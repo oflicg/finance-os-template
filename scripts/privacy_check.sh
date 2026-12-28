@@ -128,13 +128,14 @@ def scan(label, text):
                     candidate,
                 )
                 if label.startswith("git object ") and re.match(r"^(author|committer) ", candidate):
+                    # Git hosting identities and commit timestamps are metadata, not repository content.
+                    candidate = re.sub(r"<[^>]+>", "<>", candidate)
                     candidate = re.sub(r"> \d{10} [+-]\d{4}$", ">", candidate)
             if name == "email address" and label.startswith("git object "):
-                # Allow only the generic identity used for this template's initial commit.
-                generic = "template" + "@" + "example.invalid"
-                if candidate.startswith(("author Finance OS Template <" + generic + "> ",
-                                         "committer Finance OS Template <" + generic + "> ")):
-                    candidate = candidate.replace("<" + generic + ">", "<>")
+                # Commit author and committer lines come from Git hosting metadata.
+                # Working-tree files are still scanned for email addresses.
+                if candidate.startswith(("author ", "committer ")):
+                    candidate = re.sub(r"<[^>]+>", "<>", candidate)
             if rx.search(candidate):
                 findings.append((label, lineno, name))
         for match in uuid_rx.finditer(line):

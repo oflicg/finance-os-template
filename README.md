@@ -1,57 +1,53 @@
 # Finance OS Template
 
-Um modelo de sistema financeiro em que **agentes de IA trabalham como funcionários de um time financeiro**. Cada agente tem uma função, permissões limitadas e um responsável. Eles coletam, leem, organizam e conferem informações. As decisões sobre dinheiro continuam com uma pessoa.
+A financial-system template in which **AI agents work as employees on a finance team**. Each agent has a role, limited permissions, and a reporting line. They collect, read, organize, and check information. Decisions about money stay with a person.
 
-O exemplo deste repositório é o **Horizonte Family Office**, uma organização totalmente fictícia que consolida patrimônio pessoal, um trust e empresas nos Estados Unidos e no Brasil, em dólares (USD) e reais (BRL).
+The example in this repository is **Horizon Family Office**, a fully fictional organization that consolidates personal wealth, a trust, and companies in the United States and Brazil, in dollars (USD) and reais (BRL).
 
-> Este é um modelo de referência: contém o banco de dados, dados fictícios e instruções para os agentes. Ele não inclui integrações bancárias, um serviço de execução de agentes nem qualquer mecanismo de pagamento.
+> This is a reference template: it includes the database, fictional data, and instructions for the agents. It does not include bank integrations, an agent runtime, or any payment mechanism.
 
-## English summary
+## AI agents as finance employees
 
-Finance OS Template is a reference architecture for using AI agents as finance employees. Nine agents divide the work: one lead (Maestro), who talks to the founder, and eight internal specialists and quality-control agents. Seven specialists handle access, data architecture, data connections, documents, production execution, dashboard design, and day-to-day personal finances. The independent auditor reports directly to the founder or the project manager. Data flows from an immutable landing zone through document extraction and draft categorization into the ledger, treasury, wealth, and planning layers. Production changes require a staging rehearsal, a PASS from the independent auditor, and explicit human approval for the same package version. Payments, tax filings, and invoice issuance remain separate and require human approval. All included data is fictional.
+Think of the system as a small finance department with **9 agents: 1 lead and 8 internal specialists and quality-control agents**.
 
-## Agentes de IA como funcionários financeiros
-
-Pense no sistema como um pequeno departamento financeiro com **9 agentes: 1 líder e 8 agentes internos de especialidade e controle de qualidade**.
-
-| Nº | Agente | Função no time | Responsabilidade |
+| No. | Agent | Role on the team | Responsibility |
 | --- | --- | --- | --- |
-| 1 | [Maestro](agents/maestro.md) | Líder, no papel de CFO | Conversa com o fundador, distribui tarefas, consolida resultados e reúne decisões |
-| 2 | [Guardião de Acessos](agents/guardiao-de-acessos.md) | Gestão de acessos | Mantém o inventário de acessos, solicita permissões mínimas e acompanha renovações e revogações |
-| 3 | [Arquiteto](agents/arquiteto.md) | Responsável pela estrutura de dados | Desenha o banco, implementa as telas e prepara migrações, sempre testadas antes em homologação |
-| 4 | [Conector](agents/conector.md) | Assistente de coleta | Importa dados das fontes e taxas de câmbio e registra períodos sem informação |
-| 5 | [Leitor](agents/leitor.md) | Analista de documentos | Lê extratos e notas, extrai campos e propõe categorias |
-| 6 | [Executor de Produção](agents/executor-de-producao.md) | Execução controlada | Aplica em produção somente pacotes com parecer positivo do Auditor e aprovação humana |
-| 7 | [Designer do Painel](agents/designer-do-painel.md) | Design e controle de experiência do usuário | Desenha as telas e aprova ou retém cada versão do painel |
-| 8 | [Assistente de Finanças Pessoais](agents/financas-pessoais.md) | Acompanhamento financeiro | Acompanha vencimentos, assinaturas, impostos, crédito e custos de imóveis pessoais |
-| 9 | [Auditor](agents/auditor.md) | Auditoria independente | Confere a integridade dos dados e o cumprimento das regras |
+| 1 | [Maestro / Chief of Staff](agents/maestro.md) | Lead, acting as CFO | Talks with the founder, assigns work, consolidates results, and gathers decisions |
+| 2 | [Access Guardian](agents/access-guardian.md) | Access management | Maintains the access inventory, requests least-privilege permissions, and tracks renewals and revocations |
+| 3 | [Database Architect](agents/database-architect.md) | Data structure owner | Designs the database, implements screens, and prepares migrations, always tested in staging first |
+| 4 | [Data Connector](agents/data-connector.md) | Collection assistant | Imports data from sources and exchange rates, and records periods with missing information |
+| 5 | [Document Reader](agents/document-reader.md) | Document analyst | Reads statements and invoices, extracts fields, and proposes categories |
+| 6 | [Production Executor](agents/production-executor.md) | Controlled execution | Applies to production only packages with a positive Auditor opinion and human approval |
+| 7 | [Dashboard Designer](agents/dashboard-designer.md) | Design and user-experience control | Designs the screens and approves or holds each dashboard version |
+| 8 | [Personal Finance Assistant](agents/personal-finance-assistant.md) | Financial follow-up | Tracks due dates, subscriptions, taxes, credit, and personal real-estate costs |
+| 9 | [Financial Auditor](agents/financial-auditor.md) | Independent audit | Checks data integrity and compliance with the rules |
 
-Dos 9 papéis, 8 operam o núcleo de dados, painel e auditoria. O 9º, o [Assistente de Finanças Pessoais](agents/financas-pessoais.md), cobre o acompanhamento financeiro pessoal recorrente: contas a pagar, vencimentos, assinaturas, alertas de crédito, imóveis pessoais e apoio ao contador, escrevendo somente em `brain.memories`.
+Of the 9 roles, 8 operate the data core, dashboard, and audit. The 9th, the [Personal Finance Assistant](agents/personal-finance-assistant.md), covers recurring personal financial follow-up: payables, due dates, subscriptions, credit alerts, personal real estate, and support for the accountant, writing only to `brain.memories`.
 
-O fundador conversa com o Maestro, que reúne as decisões pendentes em uma única mensagem. Os sete especialistas coordenados pelo Maestro encaminham a ele tudo o que depender do fundador. O Auditor tem um canal próprio com o fundador ou com o gestor do projeto, para que possa apontar problemas sem depender de quem executou o trabalho. Veja o fluxo de colaboração em [agents/README.md](agents/README.md).
+The founder talks with the Maestro, who gathers pending decisions into a single message. The seven specialists coordinated by the Maestro route everything that depends on the founder to the Maestro. The Financial Auditor has a separate channel with the founder or the project manager, so problems can be raised without depending on whoever did the work. See the collaboration flow in [agents/README.md](agents/README.md).
 
-## Organização e separação de funções
+## Organization and segregation of duties
 
 ```mermaid
 flowchart TD
-    F[Fundador] <--> M[Maestro: líder]
-    PM[Gestor do projeto]
+    F[Founder] <--> M[Maestro: lead]
+    PM[Project manager]
 
-    subgraph FD[Fundação e dados]
-        GA[Guardião de Acessos]
-        AR[Arquiteto]
-        CO[Conector]
-        LE[Leitor]
-        EX[Executor de Produção]
+    subgraph FD[Foundation and data]
+        GA[Access Guardian]
+        AR[Database Architect]
+        CO[Data Connector]
+        LE[Document Reader]
+        EX[Production Executor]
     end
 
-    subgraph AN[Análises e painel]
-        DE[Designer do Painel]
-        FP[Assistente de Finanças Pessoais]
+    subgraph AN[Analysis and dashboard]
+        DE[Dashboard Designer]
+        FP[Personal Finance Assistant]
     end
 
-    subgraph QA[Controle independente]
-        AU[Auditor]
+    subgraph QA[Independent control]
+        AU[Financial Auditor]
     end
 
     M --> GA
@@ -61,96 +57,96 @@ flowchart TD
     M --> EX
     M --> DE
     M --> FP
-    AU -. relatórios .-> PM
-    AU -. relatórios .-> F
+    AU -. reports .-> PM
+    AU -. reports .-> F
 
-    GA -. acessos de leitura .-> CO
-    GA -. acessos de leitura .-> LE
-    CO --> H[(Homologação)]
+    GA -. read access .-> CO
+    GA -. read access .-> LE
+    CO --> H[(Staging)]
     LE --> H
     AR --> H
-    DE -->|especificação| AR
-    DE -->|PASS ou HOLD de UX| P
-    FP -->|vencimentos e alertas| M
-    M --> P[Pacote de mudança versionado]
+    DE -->|specification| AR
+    DE -->|UX PASS or HOLD| P
+    FP -->|due dates and alerts| M
+    M --> P[Versioned change package]
     H --> P
     P --> AU
-    AU -->|PASS na mesma versão| AP[Aprovação humana]
+    AU -->|PASS on the same version| AP[Human approval]
     F --> AP
     AP --> EX
-    EX --> PR[(Produção)]
+    EX --> PR[(Production)]
 
-    F --> PAY[Pagamentos, declarações fiscais e notas fiscais]
+    F --> PAY[Payments, tax filings, and invoices]
     PR --> LOG[(audit.log)]
 ```
 
-## Fluxo dos dados
+## Data flow
 
 ```mermaid
 flowchart LR
-    S[Fontes e documentos] --> R[raw: entrada imutável]
-    R --> D[docs: extrações e rascunhos]
-    D --> L[ledger: contabilidade]
-    L --> T[treasury: caixa e dívidas]
-    T --> W[wealth: patrimônio]
-    W --> PL[plan: classes, orçamento e previsões]
-    PL --> B[brain: decisões e aprendizados]
-    B --> A[agents e audit: controle e rastreabilidade]
+    S[Sources and documents] --> R[raw: immutable intake]
+    R --> D[docs: extractions and drafts]
+    D --> L[ledger: accounting]
+    L --> T[treasury: cash and debt]
+    T --> W[wealth: net worth]
+    W --> PL[plan: classes, budget, and forecasts]
+    PL --> B[brain: decisions and lessons]
+    B --> A[agents and audit: control and traceability]
 ```
 
-| Schema | Conteúdo |
+| Schema | Contents |
 | --- | --- |
-| `core` | Entidades, participações societárias, contas identificadas por apelidos, plano de contas e câmbio |
-| `raw` | Dados de origem já filtrados para remover informações sensíveis, execuções de importação e lacunas de cobertura |
-| `docs` | Documentos, extrações, linhas de extrato e rascunhos de categorização |
-| `ledger` | Transações normalizadas, lançamentos em partidas dobradas e conciliações |
-| `treasury` | Posições de caixa, contas a pagar e a receber, parcelas de dívidas e solicitações de pagamento |
-| `wealth` | Ativos, passivos, avaliações, seguros e compromissos futuros |
-| `plan` | Classes de ativos, categorias, orçamentos e previsões |
-| `brain` | Decisões com justificativas, memórias, lições e procedimentos |
-| `agents` | Registro dos agentes, tarefas, inventário de acessos, revisões do painel, pacotes de mudança, aprovações, incidentes e avaliações |
-| `audit` | Histórico imutável de inserções, alterações e exclusões |
+| `core` | Entities, ownership stakes, accounts identified by aliases, chart of accounts, and exchange rates |
+| `raw` | Source data already filtered to remove sensitive information, import runs, and coverage gaps |
+| `docs` | Documents, extractions, statement lines, and categorization drafts |
+| `ledger` | Normalized transactions, double-entry journal entries, and reconciliations |
+| `treasury` | Cash positions, payables and receivables, debt installments, and payment requests |
+| `wealth` | Assets, liabilities, valuations, insurance, and future commitments |
+| `plan` | Asset classes, categories, budgets, and forecasts |
+| `brain` | Decisions with rationales, memories, lessons, and procedures |
+| `agents` | Agent registry, tasks, access inventory, dashboard reviews, change packages, approvals, incidents, and evaluations |
+| `audit` | Immutable history of inserts, updates, and deletes |
 
-## As 14 classes de ativos
+## The 14 asset classes
 
-| Nº | Classe | Liquidez típica |
+| No. | Class | Typical liquidity |
 | --- | --- | --- |
-| 1 | Caixa e equivalentes | Imediata |
-| 2 | Renda fixa | Alta |
-| 3 | Crédito privado | Baixa |
-| 4 | Ações e ETFs listados | Alta |
-| 5 | Fundos líquidos | Alta |
-| 6 | Private equity e venture | Baixa |
-| 7 | Empresas próprias | Baixa |
-| 8 | Imóveis prontos | Baixa |
-| 9 | Imóveis em construção | Baixa |
-| 10 | Veículos | Média |
-| 11 | Outros bens móveis | Média |
-| 12 | Seguros e previdência | Média |
-| 13 | Cripto | Alta |
-| 14 | Outros | Média |
+| 1 | Cash and equivalents | Immediate |
+| 2 | Fixed income | High |
+| 3 | Private credit | Low |
+| 4 | Listed stocks and ETFs | High |
+| 5 | Liquid funds | High |
+| 6 | Private equity and venture capital | Low |
+| 7 | Privately owned businesses | Low |
+| 8 | Completed real estate | Low |
+| 9 | Real estate under construction | Low |
+| 10 | Vehicles | Medium |
+| 11 | Other personal property | Medium |
+| 12 | Insurance and retirement | Medium |
+| 13 | Crypto assets | High |
+| 14 | Other | Medium |
 
-Cada ativo pertence a uma única classe. As dívidas são apresentadas separadamente, e os compromissos futuros, como chamadas de capital, não entram como dívida. Um valor desconhecido permanece vazio e é contado como ausente, em vez de ser tratado como zero.
+Each asset belongs to a single class. Debts are shown separately, and future commitments such as capital calls are not recorded as debt. An unknown value stays empty and is counted as missing, rather than treated as zero.
 
-Os dados de exemplo consideram que todas as entidades são 100% controladas. A visão consolidada soma os ativos e passivos registrados diretamente em cada entidade. Para evitar dupla contagem, não registre também o valor das subsidiárias como ativo da controladora. A classe "Empresas próprias" fica disponível para participações em empresas que não são abertas item a item. As visões incluídas não fazem eliminações automáticas de saldos entre empresas nem ponderação por participação minoritária; adapte-as antes de usar uma estrutura mais complexa.
+The sample data assumes that every entity is 100% controlled. The consolidated view sums assets and liabilities recorded directly on each entity. To avoid double counting, do not also record subsidiary values as assets of the parent. The "Privately owned businesses" class is available for stakes in companies that are not opened item by item. The included views do not automatically eliminate intercompany balances or weight minority ownership; adapt them before using a more complex structure.
 
-## Memória oficial e selos de confiança
+## Official memory and confidence badges
 
-- **O banco e o cérebro são a única memória oficial.** A memória de conversa é apenas rascunho. Um número oficial nunca vem da memória: vem sempre do razão e do banco de dados.
-- Toda entrega e toda extração usam um dos três selos de confiança: **confirmado**, **estimado** ou **a verificar**.
+- **The database and the brain are the only official memory.** Conversation memory is only a draft. An official number never comes from memory: it always comes from the ledger and the database.
+- Every deliverable and every extraction uses one of three confidence badges: **confirmed**, **estimated**, or **to_verify**.
 
-## Governança
+## Governance
 
-1. **Leitura e organização são separadas da execução.** Nenhum agente paga, envia declarações fiscais ou emite notas fiscais. Essas ações exigem aprovação humana explícita.
-2. **Homologação antes de produção.** Toda escrita, carga ou alteração de estrutura em produção exige um pacote testado, o resultado `PASS` do Auditor e a aprovação humana para a mesma versão.
-3. **Histórico preservado.** A camada `raw` e o `audit.log` aceitam apenas novos registros. Correções contábeis são feitas por estorno.
-4. **Privilégio mínimo e privacidade.** Cada agente usa seu próprio papel no banco. Segredos, documentos de identificação e números completos de contas não são armazenados.
+1. **Reading and organizing are separate from execution.** No agent pays, files taxes, or issues invoices. Those actions require explicit human approval.
+2. **Staging before production.** Every write, load, or schema change in production requires a tested package, a `PASS` from the Financial Auditor, and human approval for the same version.
+3. **History is preserved.** The `raw` layer and `audit.log` accept only new records. Accounting corrections are made by reversal.
+4. **Least privilege and privacy.** Each agent uses its own database role. Secrets, identity documents, and full account numbers are not stored.
 
-Detalhes em [docs/GOVERNANCE.md](docs/GOVERNANCE.md).
+Details are in [docs/GOVERNANCE.md](docs/GOVERNANCE.md).
 
-## Como rodar localmente com Supabase
+## How to run locally with Supabase
 
-Pré-requisitos: [Supabase CLI](https://supabase.com/docs/guides/local-development), Docker e, opcionalmente, `psql`.
+Prerequisites: [Supabase CLI](https://supabase.com/docs/guides/local-development), Docker, and optionally `psql`.
 
 ```bash
 cp .env.example .env
@@ -158,28 +154,28 @@ supabase start
 supabase db reset
 ```
 
-O comando `supabase db reset` apaga o banco **local**, aplica `supabase/migrations/001_init_schema.sql` e `supabase/migrations/002_nine_agents.sql`, nessa ordem, e carrega `supabase/seed/001_fictional_seed.sql`, conforme configurado em `supabase/config.toml`. Use-o somente no ambiente local.
+The `supabase db reset` command wipes the **local** database, applies `supabase/migrations/001_init_schema.sql` and `supabase/migrations/002_nine_agents.sql` in that order, and loads `supabase/seed/001_fictional_seed.sql`, as configured in `supabase/config.toml`. Use it only in the local environment.
 
-Para consultar os dados, use a URL local do banco mostrada por `supabase status`:
+To query the data, use the local database URL shown by `supabase status`:
 
 ```bash
 psql "postgresql://localhost:54322/postgres" -U postgres
 ```
 
-Se o cliente pedir senha, use a senha local informada pela CLI. Depois, execute:
+If the client asks for a password, use the local password reported by the CLI. Then run:
 
 ```sql
 select * from wealth.net_worth order by entity_name;
 
-select asset_class_pt, sum(amount_usd) as total_usd, sum(amount_brl) as total_brl
+select asset_class, sum(amount_usd) as total_usd, sum(amount_brl) as total_brl
 from wealth.current_assets
-group by asset_class_id, asset_class_pt
+group by asset_class_id, asset_class
 order by asset_class_id;
 
 select * from raw.open_coverage_gaps;
 ```
 
-Também é possível usar um PostgreSQL 15 ou superior vazio:
+You can also use an empty PostgreSQL 15 or later database:
 
 ```bash
 psql "$LOCAL_DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/001_init_schema.sql
@@ -187,15 +183,15 @@ psql "$LOCAL_DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/002_nine_ag
 psql "$LOCAL_DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/seed/001_fictional_seed.sql
 ```
 
-Para encerrar o ambiente local:
+To stop the local environment:
 
 ```bash
 supabase stop
 ```
 
-Os schemas deste modelo não são expostos pela API do Supabase. Os papéis `anon`, `authenticated` e `service_role` não recebem acesso a eles. Para conectar um agente, crie um usuário de login separado e conceda a ele apenas o papel correspondente. Veja [a governança](docs/GOVERNANCE.md).
+The schemas in this template are not exposed through the Supabase API. The `anon`, `authenticated`, and `service_role` roles do not receive access to them. To connect an agent, create a separate login user and grant it only the matching role. See [the governance notes](docs/GOVERNANCE.md).
 
-## Estrutura do repositório
+## Repository structure
 
 ```text
 .
@@ -206,14 +202,14 @@ Os schemas deste modelo não são expostos pela API do Supabase. Os papéis `ano
 ├── agents/
 │   ├── README.md
 │   ├── maestro.md
-│   ├── guardiao-de-acessos.md
-│   ├── arquiteto.md
-│   ├── conector.md
-│   ├── leitor.md
-│   ├── executor-de-producao.md
-│   ├── designer-do-painel.md
-│   ├── financas-pessoais.md
-│   └── auditor.md
+│   ├── access-guardian.md
+│   ├── database-architect.md
+│   ├── data-connector.md
+│   ├── document-reader.md
+│   ├── production-executor.md
+│   ├── dashboard-designer.md
+│   ├── personal-finance-assistant.md
+│   └── financial-auditor.md
 ├── docs/
 │   └── GOVERNANCE.md
 ├── scripts/
@@ -227,20 +223,20 @@ Os schemas deste modelo não são expostos pela API do Supabase. Os papéis `ano
         └── 001_fictional_seed.sql
 ```
 
-## Verificação de privacidade
+## Privacy check
 
-Antes de publicar qualquer alteração:
+Before publishing any change:
 
 ```bash
 ./scripts/privacy_check.sh
 ```
 
-O script procura credenciais, e-mails, identificadores pessoais e outros dados sensíveis. Você pode fornecer uma lista privada de termos adicionais, mantida fora do repositório:
+The script looks for credentials, email addresses, personal identifiers, and other sensitive data. You can provide a private list of additional terms, kept outside the repository:
 
 ```bash
-PRIVACY_BLOCKLIST=/caminho/fora/do/repo/blocklist.txt ./scripts/privacy_check.sh --require-private
+PRIVACY_BLOCKLIST=/path/outside/the/repo/blocklist.txt ./scripts/privacy_check.sh --require-private
 ```
 
-## Licença
+## License
 
 [MIT](LICENSE).
