@@ -150,7 +150,7 @@ The control stack has two required layers and one optional approval model:
 - **Independent LLM Auditor layer:** semantic and judgment checks that SQL cannot see, such as PDF contract interpretation, governance drift, and scope creep.
 - **Optional 2-tier approval model:** Tier 1 covers idempotent routine ingestion, such as FX rates and read-only bank feeds, gated by 100% passing SQL invariants and anomaly bounds. Tier 2 requires mandatory human dual-key approval for DDL, schema, RLS, permissions, closed-period adjustments, manual entries above threshold, dashboard publishing, and external messages.
 
-Details are in [docs/GOVERNANCE.md](docs/GOVERNANCE.md).
+Details are in [docs/GOVERNANCE.md](docs/GOVERNANCE.md). See [docs/OPERATING_METHOD.md](docs/OPERATING_METHOD.md) for the agents' operating method.
 
 ## How to run locally with Supabase
 
@@ -222,7 +222,8 @@ The schemas in this template are not exposed through the Supabase API. The `anon
 │   ├── personal-finance-assistant.md
 │   └── financial-auditor.md
 ├── docs/
-│   └── GOVERNANCE.md
+│   ├── GOVERNANCE.md
+│   └── OPERATING_METHOD.md
 ├── scripts/
 │   └── privacy_check.sh
 └── supabase/
